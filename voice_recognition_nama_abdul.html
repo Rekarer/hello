@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Deteksi "nama saya abdul" — Voice Recognition Minimal</title>
+  <style>
+    body{font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial;display:flex;align-items:center;justify-content:center;min-height:100vh;background:#f4f6f8;margin:0}
+    .card{background:white; padding:20px;border-radius:12px;box-shadow:0 6px 18px rgba(20,30,50,0.08);width:420px}
+    h1{font-size:18px;margin:0 0 12px}
+    p.small{color:#555;font-size:13px;margin:4px 0 12px}
+    #transcript{min-height:80px;padding:10px;border-radius:8px;border:1px dashed #d0d7de;background:#fbfdff}
+    .match{background:#e6ffed;border-left:4px solid #27ae60;padding:8px}
+    .controls{margin-top:12px;display:flex;gap:8px}
+    button{flex:1;padding:10px;border-radius:8px;border:0;cursor:pointer}
+    .start{background:#0366d6;color:white}
+    .stop{background:#ef4444;color:white}
+    .info{margin-top:12px;font-size:13px;color:#333}
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Deteksi suara — cari "nama saya abdul"</h1>
+    <p class="small">Klik <strong>Mulai</strong> lalu ucapkan kalimat dalam bahasa Indonesia. Hanya contoh minimal menggunakan Web Speech API (Chrome/Edge desktop).</p>
+
+    <div id="transcript">Belum ada teks.</div>
+
+    <div class="controls">
+      <button id="startBtn" class="start">Mulai</button>
+      <button id="stopBtn" class="stop" disabled>Berhenti</button>
+    </div>
+
+    <div class="info">Status: <span id="status">idle</span></div>
+  </div>
+
+<script>
+// Cek dukungan
+const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+const startBtn = document.getElementById('startBtn');
+const stopBtn = document.getElementById('stopBtn');
+const transcriptEl = document.getElementById('transcript');
+const statusEl = document.getElementById('status');
+
+if (!SpeechRecognition) {
+  transcriptEl.textContent = 'Browser Anda tidak mendukung Web Speech API. Gunakan Chrome/Edge terbaru di desktop.';
+  startBtn.disabled = true;
+} else {
+  const rec = new SpeechRecognition();
+  rec.lang = 'id-ID'; // bahasa Indonesia
+  rec.interimResults = true; // supaya muncul sementara
+  rec.continuous = true; // terus mendengarkan (hati-hati baterai)
+
+  let finalText = '';
+
+  rec.onstart = () => { statusEl.textContent = 'mendengarkan...'; startBtn.disabled = true; stopBtn.disabled = false; };
+  rec.onend = () => { statusEl.textContent = 'idle'; startBtn.disabled = false; stopBtn.disabled = true; };
+
+  rec.onresult = (ev) => {
+    let interim = '';
+    for (let i = ev.resultIndex; i < ev.results.length; i++) {
+      const text = ev.results[i][0].transcript;
+      if (ev.results[i].isFinal) {
+        finalText += text + ' ';
+      } else {
+        interim += text;
+      }
+    }
+
+    const displayed = (finalText + interim).trim();
+    transcriptEl.textContent = displayed || 'Belum ada teks.';
+
+    // cek apakah user mengucapkan frase yang diinginkan (case-insensitive)
+    const normalized = displayed.toLowerCase();
+    if (normalized.includes('nama saya abdul')) {
+      // beri tanda visual
+      transcriptEl.innerHTML = `<div class="match">Terdeteksi: <strong>nama saya abdul</strong><br/><small>Transkrip: ${escapeHtml(displayed)}</small></div>`;
+    }
+  };
+
+  rec.onerror = (e) => { console.error('Speech error', e); statusEl.textContent = 'error: ' + (e.error || 'unknown'); };
+
+  startBtn.addEventListener('click', () => {
+    try { finalText = ''; rec.start(); } catch (e) { console.warn(e); }
+  });
+  stopBtn.addEventListener('click', () => { rec.stop(); });
+}
+
+function escapeHtml(str){ return str.replace(/[&<>\"']/g, (c)=>({
+  '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+})[c]); }
+</script>
+</body>
+</html>
